@@ -1,0 +1,1978 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TSD Monitor</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f5f4f0;--surface:#fff;--border:#e2e0d8;--text:#1a1a18;--muted:#6b6a65;--hint:#a09f99;--accent:#185FA5;--danger:#A32D2D;--warn:#854F0B;--ok:#3B6D11;--blue-bg:#E6F1FB;--red-bg:#FCEBEB;--amber-bg:#FAEEDA;--green-bg:#EAF3DE}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+.app{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:1.25rem .75rem;display:flex;flex-direction:column;gap:2px}
+.logo{font-size:15px;font-weight:600;padding:0 .5rem 1.25rem;border-bottom:1px solid var(--border);margin-bottom:.5rem}
+.logo span{color:var(--accent)}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--muted);font-size:13px;transition:all .15s}
+.nav-item:hover{background:var(--bg);color:var(--text)}
+.nav-item.active{background:var(--blue-bg);color:var(--accent);font-weight:500}
+.sep{height:1px;background:var(--border);margin:6px 0}
+.srv-wrap{margin-top:auto;padding-top:.75rem;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
+.sdot{width:7px;height:7px;border-radius:50%;background:#639922;display:inline-block;margin-right:5px}
+.sdot.off{background:var(--danger)}.sdot.chk{background:var(--warn)}
+.main{padding:1.5rem 1.75rem;overflow-y:auto}
+.page{display:none}.page.active{display:block}
+.ptitle-big{font-size:17px;font-weight:600;margin-bottom:.2rem}
+.psub{font-size:12px;color:var(--muted);margin-bottom:1.25rem}
+.cfg{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:1.25rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cfg label{font-size:12px;color:var(--muted)}
+.cfg input{border:1px solid var(--border);border-radius:6px;padding:5px 9px;font-size:13px;background:var(--bg);outline:none;width:190px}
+.cfg input:focus{border-color:var(--accent)}
+.btn{padding:6px 13px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.btn:hover{background:var(--bg)}
+.btn-p{background:var(--accent);color:#fff;border-color:var(--accent)}.btn-p:hover{background:#0C447C}
+.btn-d{color:var(--danger);border-color:#F0959580}.btn-d:hover{background:var(--red-bg)}
+.btn-ok{color:var(--ok);border-color:#97C45980}.btn-ok:hover{background:var(--green-bg)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.9rem 1.1rem}
+.stat-lbl{font-size:11px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em}
+.stat-val{font-size:26px;font-weight:600}
+.alerts{display:flex;flex-direction:column;gap:7px;margin-bottom:1.25rem}
+.alert{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:9px;border:1px solid;font-size:13px}
+.alert-d{background:var(--red-bg);border-color:#F0959580;color:var(--danger)}
+.alert-w{background:var(--amber-bg);border-color:#FAC77580;color:#633806}
+.tcard{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:1.25rem}
+.tr{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)}
+.ttl{font-size:14px;font-weight:600}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:9px 14px;text-align:left;background:var(--bg);border-bottom:1px solid var(--border)}
+td{padding:11px 14px;font-size:13px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafaf8}
+.row-d td{background:#fff8f8!important}
+.badge{display:inline-flex;align-items:center;font-size:11px;font-weight:500;padding:2px 8px;border-radius:20px;white-space:nowrap}
+.b-ok{background:var(--green-bg);color:var(--ok)}.b-w{background:var(--amber-bg);color:var(--warn)}
+.b-d{background:var(--red-bg);color:var(--danger)}.b-b{background:var(--blue-bg);color:var(--accent)}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px;flex-shrink:0}
+.d-g{background:#639922}.d-a{background:#BA7517}.d-r{background:#E24B4A}.d-b{background:#378ADD}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1.25rem}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1.1rem 1.25rem}
+.ptitle{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:.9rem;text-transform:uppercase;letter-spacing:.05em}
+.log-item{display:flex;gap:10px;align-items:flex-start;margin-bottom:9px}
+.log-time{font-size:11px;color:var(--hint);white-space:nowrap;padding-top:2px;min-width:52px}
+.log-dot{width:7px;height:7px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.log-body{font-size:13px}.log-sub{font-size:11px;color:var(--muted)}
+.bar-row{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.bar-name{font-size:12px;min-width:85px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-wrap{flex:1;height:5px;background:var(--bg);border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;border-radius:3px;transition:width .5s}
+.bar-val{font-size:12px;color:var(--muted);min-width:30px;text-align:right}
+.scan-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem}
+.scan-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem 1.25rem;display:flex;align-items:center;gap:12px}
+.scan-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.si-b{background:var(--blue-bg)}.si-g{background:var(--green-bg)}.si-r{background:var(--red-bg)}.si-a{background:var(--amber-bg)}
+.scan-val{font-size:22px;font-weight:600}
+.scan-lbl{font-size:12px;color:var(--muted)}
+.prod-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.prod-row:last-child{border-bottom:none}
+.prod-name{font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px}
+.prod-barcode{font-size:11px;color:var(--muted);margin-top:2px;font-family:monospace}
+.prod-cnt-ok{font-size:16px;font-weight:600;color:var(--ok);min-width:30px;text-align:right}
+.prod-cnt-err{font-size:16px;font-weight:600;color:var(--danger);min-width:30px;text-align:right}
+.dev-scan-row{display:flex;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.dev-scan-row:last-child{border-bottom:none}
+.recent-tbl td{padding:7px 10px;font-size:12px}
+.recent-tbl th{padding:7px 10px;font-size:11px}
+.rlbl{font-size:11px;color:var(--hint);display:flex;align-items:center;gap:4px}
+.mon-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1.25rem;margin-bottom:10px}
+.mon-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem}
+.mon-name{font-weight:600;font-size:15px}
+.mon-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.mon-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.mon-metric{text-align:center;padding:8px;background:var(--bg);border-radius:8px}
+.mon-val{font-size:20px;font-weight:600;margin-bottom:2px}
+.mon-lbl{font-size:11px;color:var(--muted)}
+.mon-sub2{font-size:10px;color:var(--hint);margin-top:2px}
+.map-panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:1.25rem}
+.map-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.map-hint{background:var(--blue-bg);color:#185FA5;font-size:12px;padding:8px 14px;border-bottom:1px solid var(--border)}
+.zone-row{display:grid;grid-template-columns:1.4fr 85px 85px 85px 56px 34px;gap:6px;margin-bottom:6px;align-items:center}
+.z-input{border:1px solid var(--border);border-radius:6px;padding:5px 7px;font-size:12px;background:var(--bg);outline:none;width:100%}
+.z-input:focus{border-color:var(--accent)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite;display:inline-block}
+.loading{text-align:center;padding:1.5rem;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">TSD <span>Monitor</span></div>
+    <div class="nav-item active" onclick="nav('dashboard',this)">▦ Дашборд</div>
+    <div class="nav-item" onclick="nav('monitoring',this)">📡 Мониторинг ТСД</div>
+    <div class="nav-item" onclick="nav('bizanalytics',this)">📈 Бизнес-аналитика</div>
+    <div class="nav-item" onclick="nav('analytics',this)">📊 Аналитика сканов</div>
+    <div class="nav-item" onclick="nav('battery',this)">🔋 Здоровье батарей</div>
+    <div class="nav-item" onclick="nav('impacts',this)">💥 Удары / падения</div>
+    <div class="nav-item" onclick="nav('devices',this)">⊞ Устройства</div>
+    <div class="nav-item" onclick="nav('log',this)">≡ Журнал событий</div>
+    <div class="sep"></div>
+    <div class="nav-item" onclick="nav('remoteconfig',this)">🔧 Remote Config</div>
+    <div class="nav-item" onclick="nav('settings',this)">⚙ Настройки</div>
+    <div class="srv-wrap">
+      <span class="sdot chk" id="srv-dot"></span>
+      <span id="srv-lbl">Подключение...</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="cfg">
+      <label>Сервер:</label>
+      <input id="api-url" value="http://localhost:8000">
+      <input id="api-key" value="secret-key-change-me" placeholder="API ключ">
+      <button class="btn btn-p" onclick="connect()">Подключить</button>
+      <div class="rlbl" id="rlbl">—</div>
+    </div>
+
+    <!-- ═══ ДАШБОРД ═══ -->
+    <div class="page active" id="page-dashboard">
+      <div class="ptitle-big">Дашборд</div>
+      <div class="psub" id="dash-sub">Загрузка...</div>
+      <div class="stats">
+        <div class="stat"><div class="stat-lbl">Сканов сегодня</div><div class="stat-val" id="s-scans">—</div></div>
+        <div class="stat"><div class="stat-lbl">Активных ТСД</div><div class="stat-val" id="s-active">—</div></div>
+        <div class="stat"><div class="stat-lbl">Заблокировано</div><div class="stat-val" id="s-locked" style="color:var(--danger)">—</div></div>
+        <div class="stat"><div class="stat-lbl">Низкий заряд &lt;20%</div><div class="stat-val" id="s-lowbat" style="color:var(--warn)">—</div></div>
+      </div>
+      <div class="alerts" id="alerts"></div>
+      <div class="tcard">
+        <div class="tr"><span class="ttl">Устройства</span><button class="btn" onclick="loadAll()">↻ Обновить</button></div>
+        <table>
+          <thead><tr><th>Устройство</th><th>Оператор</th><th>Статус</th><th>Зона</th><th>Сканов</th><th>Заряд</th><th>Последний сеанс</th><th>Действия</th></tr></thead>
+          <tbody id="dev-tbody"><tr><td colspan="8" class="loading">Ожидание...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="two">
+        <div class="panel"><div class="ptitle">Зоны — активность</div><div id="zone-chart"></div></div>
+        <div class="panel"><div class="ptitle">Последние события</div><div id="mini-log"></div></div>
+      </div>
+    </div>
+
+    <!-- ═══ МОНИТОРИНГ ═══ -->
+    <div class="page" id="page-monitoring">
+      <div class="ptitle-big">Мониторинг устройств</div>
+      <div class="psub">Нажмите на зону в таблице дашборда или кнопку 📍 чтобы увидеть устройство на карте</div>
+      <div id="monitoring-cards"><div class="loading">Загрузка...</div></div>
+    </div>
+
+    <!-- ═══ МОДАЛЬНОЕ ОКНО ПРИВЯЗКИ ЗОНЫ ═══ -->
+    <div id="pin-modal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);align-items:center;justify-content:center">
+      <div style="background:#fff;border-radius:14px;width:min(440px,95vw);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4)">
+        <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-weight:600;font-size:15px">📌 Привязка зоны</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px" id="pin-device-name">—</div>
+          </div>
+          <button onclick="closePinModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted)">✕</button>
+        </div>
+        <div style="padding:20px">
+          <div style="font-size:13px;color:var(--muted);margin-bottom:14px">
+            Привязка фиксирует зону устройства независимо от GPS. Устройство не будет блокироваться по геозоне пока привязка активна.
+          </div>
+          <div style="margin-bottom:14px">
+            <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px">Выберите зону</label>
+            <select id="pin-zone-select" style="width:100%;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:14px;background:var(--bg);outline:none">
+              <option value="">— Без привязки (использовать GPS) —</option>
+            </select>
+          </div>
+          <div style="background:var(--amber-bg);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--warn);margin-bottom:16px" id="pin-current-info"></div>
+          <div style="display:flex;gap:8px">
+            <button onclick="savePinZone()" class="btn btn-p" style="flex:1">💾 Сохранить</button>
+            <button onclick="clearPinZone()" class="btn btn-d">✕ Снять привязку</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="map-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);align-items:center;justify-content:center">
+      <div style="background:#fff;border-radius:14px;width:min(820px,95vw);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4)">
+        <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
+          <div>
+            <div style="font-weight:600;font-size:15px" id="modal-title">Расположение ТСД</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px" id="modal-sub">—</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <a id="modal-gmaps" href="#" target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;padding:5px 10px;border:1px solid var(--border);border-radius:6px">🗺 Google Maps</a>
+            <button onclick="closeMapModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);padding:4px 8px;line-height:1">✕</button>
+          </div>
+        </div>
+        <div id="modal-map" style="height:460px;flex-shrink:0"></div>
+        <div id="modal-info" style="padding:14px 18px;border-top:1px solid var(--border);display:flex;gap:20px;flex-wrap:wrap;font-size:13px;flex-shrink:0"></div>
+      </div>
+    </div>
+
+    <!-- ═══ БИЗНЕС-АНАЛИТИКА ═══ -->
+    <div class="page" id="page-bizanalytics">
+      <!-- Шапка с периодом -->
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.25rem;flex-wrap:wrap;gap:10px">
+        <div>
+          <div class="ptitle-big">Бизнес-аналитика</div>
+          <div class="psub" style="margin:0" id="biz-period-sub">Загрузка...</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn" id="biz-btn-today" onclick="loadBiz('today')">Сегодня</button>
+          <button class="btn" id="biz-btn-week"  onclick="loadBiz('week')">7 дней</button>
+          <button class="btn btn-p" id="biz-btn-month" onclick="loadBiz('month')">30 дней</button>
+        </div>
+      </div>
+
+      <!-- 6 KPI карточек -->
+      <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:1.25rem" id="biz-kpi">
+        <div class="stat"><div class="stat-lbl">Загрузка...</div><div class="stat-val">—</div></div>
+      </div>
+
+      <!-- Строка: пиковый час / лучший день / средняя в день -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:1.25rem" id="biz-insights"></div>
+
+      <!-- Графики: динамика по дням + по часам -->
+      <div class="two" style="margin-bottom:1.25rem">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem">
+            <div class="ptitle" style="margin:0">📅 Динамика по дням</div>
+          </div>
+          <canvas id="chart-daily" height="160"></canvas>
+        </div>
+        <div class="panel">
+          <div class="ptitle">⏰ Активность по часам (сегодня)</div>
+          <canvas id="chart-hourly" height="160"></canvas>
+        </div>
+      </div>
+
+      <!-- Смены -->
+      <div class="panel" style="margin-bottom:1.25rem">
+        <div class="ptitle">🕐 Сравнение смен</div>
+        <div id="biz-shifts" style="display:flex;gap:12px;flex-wrap:wrap"></div>
+      </div>
+
+      <!-- Рейтинг сотрудников -->
+      <div class="tcard" style="margin-bottom:1.25rem">
+        <div class="tr">
+          <span class="ttl">🏆 Рейтинг сотрудников</span>
+          <span id="biz-period-lbl" style="font-size:12px;color:var(--muted)">—</span>
+        </div>
+        <table id="biz-staff-tbl">
+          <thead><tr>
+            <th style="width:40px">#</th>
+            <th>Сотрудник</th>
+            <th>Всего сканов</th>
+            <th>Успешных</th>
+            <th>Ошибок</th>
+            <th>% успеха</th>
+            <th>Раб. дней</th>
+            <th>Сред/день</th>
+            <th>Рейтинг</th>
+          </tr></thead>
+          <tbody id="biz-staff"><tr><td colspan="9" class="loading">—</td></tr></tbody>
+        </table>
+      </div>
+
+      <!-- График сравнения операторов по дням -->
+      <div class="panel" style="margin-bottom:1.25rem">
+        <div class="ptitle">👥 Сравнение операторов по дням</div>
+        <canvas id="chart-staff-compare" height="160"></canvas>
+      </div>
+
+      <!-- Товарная аналитика -->
+      <div class="two" style="margin-bottom:1.25rem">
+        <div class="tcard">
+          <div class="tr"><span class="ttl">✅ Топ обработанных товаров</span></div>
+          <table>
+            <thead><tr><th>#</th><th>Товар</th><th>Штрихкод</th><th>Сканов</th><th>Доля</th></tr></thead>
+            <tbody id="biz-topgoods"></tbody>
+          </table>
+        </div>
+        <div class="tcard">
+          <div class="tr"><span class="ttl">⚠️ Проблемные позиции</span></div>
+          <table>
+            <thead><tr><th>#</th><th>Товар</th><th>Не в плане</th><th>Успешных</th></tr></thead>
+            <tbody id="biz-problems"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Диаграммы товаров -->
+      <div class="two" style="margin-bottom:1.25rem">
+        <div class="panel">
+          <div class="ptitle">📦 Топ товаров — объём</div>
+          <canvas id="chart-goods" height="200"></canvas>
+        </div>
+        <div class="panel">
+          <div class="ptitle">✅ / ❌ Соотношение по товарам</div>
+          <canvas id="chart-goods-pie" height="200"></canvas>
+        </div>
+      </div>
+
+      <!-- Тепловая карта -->
+      <div class="panel" style="margin-bottom:1.25rem">
+        <div class="ptitle">🔥 Тепловая карта активности — день недели × час</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Чем темнее — тем больше сканов в этот час</div>
+        <div id="biz-heatmap" style="overflow-x:auto"></div>
+      </div>
+    </div>
+
+    <!-- ═══ АНАЛИТИКА ═══ -->
+    <div class="page" id="page-analytics">
+      <div class="ptitle-big">Аналитика сканов</div>
+      <div class="psub">Детальная статистика успешных и неуспешных сканирований</div>
+      <div class="scan-stats-grid">
+        <div class="scan-card"><div class="scan-icon si-b">📦</div><div><div class="scan-val" id="a-total">—</div><div class="scan-lbl">Всего сканов</div></div></div>
+        <div class="scan-card"><div class="scan-icon si-g">✅</div><div><div class="scan-val" id="a-success" style="color:var(--ok)">—</div><div class="scan-lbl">Успешных</div></div></div>
+        <div class="scan-card"><div class="scan-icon si-r">❌</div><div><div class="scan-val" id="a-failed" style="color:var(--danger)">—</div><div class="scan-lbl">Не в плане</div></div></div>
+        <div class="scan-card"><div class="scan-icon si-a">📈</div><div><div class="scan-val" id="a-rate">—</div><div class="scan-lbl">% успешных</div></div></div>
+      </div>
+      <div class="panel" style="margin-bottom:1.25rem">
+        <div class="ptitle">Успешные / неуспешные по устройствам</div>
+        <div id="dev-scan-stats"><div class="loading">Загрузка...</div></div>
+      </div>
+      <div class="two">
+        <div class="panel">
+          <div class="ptitle" style="color:var(--ok)">✅ Топ успешно отсканированных товаров</div>
+          <div id="top-success"><div class="loading">—</div></div>
+        </div>
+        <div class="panel">
+          <div class="ptitle" style="color:var(--danger)">❌ Топ товаров не найденных в плане</div>
+          <div id="top-failed"><div class="loading">—</div></div>
+        </div>
+      </div>
+      <div class="tcard">
+        <div class="tr"><span class="ttl">Последние сканы</span></div>
+        <table class="recent-tbl">
+          <thead><tr><th>Время</th><th>Оператор</th><th>Товар</th><th>Штрихкод</th><th>Результат</th><th>Статус</th></tr></thead>
+          <tbody id="recent-tbody"><tr><td colspan="6" class="loading">—</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══ УСТРОЙСТВА ═══ -->
+    <div class="page" id="page-devices">
+      <div class="ptitle-big">Устройства</div>
+      <div class="psub">Все зарегистрированные ТСД</div>
+      <div class="tcard">
+        <table>
+          <thead><tr><th>ID</th><th>Оператор</th><th>Модель</th><th>Статус</th><th>Сканов</th><th>Заряд</th><th>Последний сеанс</th><th>Действия</th></tr></thead>
+          <tbody id="all-dev-tbody"><tr><td colspan="8" class="loading">—</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══ ЖУРНАЛ ═══ -->
+    <div class="page" id="page-log">
+      <div class="ptitle-big">Журнал событий</div>
+      <div class="psub">Все события блокировок и перемещений</div>
+      <div class="tcard">
+        <table>
+          <thead><tr><th>Время</th><th>Устройство</th><th>Событие</th><th>Детали</th></tr></thead>
+          <tbody id="log-tbody"><tr><td colspan="4" class="loading">—</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══ ЗДОРОВЬЕ БАТАРЕЙ ═══ -->
+    <div class="page" id="page-battery">
+      <div class="ptitle-big">🔋 Здоровье батарей</div>
+      <div class="psub">Предиктивная аналитика — прогноз до конца смены, износ АКБ</div>
+
+      <!-- Сводка -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem" id="bat-kpi"></div>
+
+      <!-- Таблица устройств -->
+      <div class="tcard">
+        <div class="tr"><span class="ttl">Состояние батарей</span><button class="btn" onclick="loadBattery()">↻ Обновить</button></div>
+        <table>
+          <thead><tr>
+            <th>Устройство</th><th>Оператор</th><th>Заряд</th><th>Состояние АКБ</th>
+            <th>Скорость разряда</th><th>Прогноз до 10%</th><th>Предупреждение</th>
+          </tr></thead>
+          <tbody id="bat-tbody"><tr><td colspan="7" class="loading">Загрузка...</td></tr></tbody>
+        </table>
+      </div>
+
+      <!-- Устройства которые не доживут до конца смены -->
+      <div class="panel" id="bat-alert-panel" style="display:none;border-color:#F0959580;margin-bottom:1rem">
+        <div class="ptitle" style="color:var(--danger)">⚠️ Не доживут до конца смены (< 3 часов)</div>
+        <div id="bat-dying"></div>
+      </div>
+    </div>
+
+    <!-- ═══ УДАРЫ / ПАДЕНИЯ ═══ -->
+    <div class="page" id="page-impacts">
+      <div class="ptitle-big">💥 Удары и падения</div>
+      <div class="psub">Контроль бережного обращения с оборудованием</div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1.25rem" id="impact-kpi"></div>
+
+      <div class="tcard" style="margin-bottom:1.25rem">
+        <div class="tr"><span class="ttl">🏆 Рейтинг — кто роняет чаще</span><button class="btn" onclick="loadImpacts()">↻ Обновить</button></div>
+        <table>
+          <thead><tr><th>#</th><th>Оператор</th><th>Модель</th><th>Всего ударов</th><th>Макс. сила (G)</th><th>Последний удар</th><th>Риск</th></tr></thead>
+          <tbody id="impact-tbody"><tr><td colspan="7" class="loading">Загрузка...</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="ptitle">📋 Подробный журнал ударов</div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <select id="impact-device-sel" style="border:1px solid var(--border);border-radius:6px;padding:5px 9px;font-size:13px;background:var(--bg)">
+            <option value="">Все устройства</option>
+          </select>
+          <button class="btn" onclick="loadImpactLog()">Показать</button>
+        </div>
+        <table>
+          <thead><tr><th>Время</th><th>Оператор</th><th>Сила (G)</th><th>Оценка</th></tr></thead>
+          <tbody id="impact-log-tbody"><tr><td colspan="4" class="loading">—</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══ REMOTE CONFIG ═══ -->
+    <div class="page" id="page-remoteconfig">
+      <div class="ptitle-big">🔧 Remote Config</div>
+      <div class="psub">Управление настройками ТСД без переустановки приложения</div>
+
+      <div style="background:var(--blue-bg);border-radius:10px;padding:12px 16px;margin-bottom:1.25rem;font-size:13px;color:var(--accent)">
+        💡 Изменения применяются на ТСД при следующем heartbeat (до 30 сек). Устройство получает конфиг в ответе на heartbeat.
+      </div>
+
+      <div class="tcard" style="margin-bottom:1.25rem">
+        <div class="tr">
+          <span class="ttl">Параметры конфигурации</span>
+          <button class="btn btn-p" onclick="saveAllConfig()">💾 Сохранить все изменения</button>
+        </div>
+        <div id="config-rows" style="padding:0 4px"><div class="loading">Загрузка...</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="ptitle">➕ Добавить новый параметр</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div>
+            <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Ключ</label>
+            <input id="cfg-new-key" placeholder="parameter_name" class="z-input" style="width:200px">
+          </div>
+          <div>
+            <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Значение</label>
+            <input id="cfg-new-val" placeholder="value" class="z-input" style="width:200px">
+          </div>
+          <button class="btn btn-p" onclick="addConfigRow()">Добавить</button>
+        </div>
+        <div id="cfg-save-status" style="font-size:12px;margin-top:8px"></div>
+      </div>
+    </div>
+
+    <!-- ═══ НАСТРОЙКИ ═══ -->
+    <div class="page" id="page-settings">
+      <div class="ptitle-big">Настройки</div>
+      <div class="psub">Подключение, геозоны и управление устройствами</div>
+
+      <!-- Подключение -->
+      <div class="panel" style="margin-bottom:1rem">
+        <div class="ptitle">🔌 Подключение к серверу</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <label style="font-size:13px;color:var(--muted);min-width:150px">URL сервера</label>
+            <input id="cfg-url" class="z-input" style="width:260px;padding:6px 9px;font-size:13px">
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <label style="font-size:13px;color:var(--muted);min-width:150px">API ключ</label>
+            <input id="cfg-key" type="password" class="z-input" style="width:260px;padding:6px 9px;font-size:13px">
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <label style="font-size:13px;color:var(--muted);min-width:150px">Интервал обновления</label>
+            <input id="cfg-iv" value="10" type="number" min="5" max="300" class="z-input" style="width:80px;padding:6px 9px;font-size:13px">
+            <span style="font-size:12px;color:var(--muted)">сек</span>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-p" onclick="saveSettings()">💾 Сохранить</button>
+            <button class="btn" onclick="testConnection()">🔍 Проверить связь</button>
+          </div>
+          <div id="conn-status" style="font-size:12px;color:var(--muted)"></div>
+        </div>
+      </div>
+
+      <!-- Геозоны с картой -->
+      <div class="map-panel" style="margin-bottom:1rem">
+        <div class="map-header">
+          <div>
+            <div style="font-weight:600;font-size:14px">📍 Геозоны</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px">Кликните на карте чтобы добавить зону · Перетащите маркер чтобы переместить</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn" onclick="addZoneCenter()" style="font-size:12px">+ Добавить зону</button>
+            <button class="btn btn-p" onclick="saveZones()" style="font-size:12px">💾 Сохранить зоны</button>
+          </div>
+        </div>
+        <div class="map-hint">💡 Кликните в любое место на карте — появится новая зона. Перетащите маркер чтобы переместить. Меняйте радиус в таблице ниже — круг обновится автоматически.</div>
+        <div id="zones-map" style="height:420px"></div>
+        <div style="padding:14px 16px;border-top:1px solid var(--border)">
+          <div style="display:grid;grid-template-columns:1.4fr 85px 85px 85px 56px 34px;gap:6px;margin-bottom:8px;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:0 2px">
+            <span>Название зоны</span><span>Широта</span><span>Долгота</span><span>Радиус (м)</span><span>Статус</span><span></span>
+          </div>
+          <div id="zones-ed"><div class="loading">Загрузка...</div></div>
+          <div id="zones-status" style="font-size:12px;margin-top:10px;min-height:18px"></div>
+        </div>
+      </div>
+
+      <!-- Управление устройствами -->
+      <div class="panel" style="margin-bottom:1rem">
+        <div class="ptitle">📱 Управление устройствами</div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <button class="btn btn-ok" onclick="unlockAllDevices()">🔓 Разблокировать все</button>
+          <button class="btn btn-d" onclick="lockAllDevices()">🔒 Заблокировать все</button>
+        </div>
+        <div id="devices-manage"><div class="loading">Загрузка...</div></div>
+      </div>
+
+      <!-- Опасная зона -->
+      <div class="panel" style="border-color:#F0959580">
+        <div class="ptitle" style="color:var(--danger)">⚠️ Опасная зона</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-d" onclick="clearAllScans()">🗑 Очистить историю сканов</button>
+          <button class="btn btn-d" onclick="clearAllLogs()">🗑 Очистить журнал событий</button>
+        </div>
+        <div style="font-size:11px;color:var(--hint);margin-top:8px">Эти действия необратимы</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ─── GLOBALS ──────────────────────────────────────────────────────────────────
+let BASE = localStorage.getItem('tsd_url') || 'http://localhost:8000';
+let KEY  = localStorage.getItem('tsd_key') || 'secret-key-change-me';
+let pollTimer = null;
+let _lastDevices = [], _lastZones = [];
+
+function hdr() { return { 'x-api-key': KEY, 'Content-Type': 'application/json' }; }
+async function api(path, opts={}) {
+  const r = await fetch(BASE + path, { headers: hdr(), ...opts });
+  if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
+  return r.json();
+}
+
+function connect() {
+  BASE = document.getElementById('api-url').value.trim().replace(/\/$/, '');
+  KEY  = document.getElementById('api-key').value.trim();
+  localStorage.setItem('tsd_url', BASE);
+  localStorage.setItem('tsd_key', KEY);
+  loadAll();
+  clearInterval(pollTimer);
+  const iv = parseInt(localStorage.getItem('tsd_iv') || '10') * 1000;
+  pollTimer = setInterval(loadAll, iv);
+}
+
+async function loadAll() {
+  document.getElementById('rlbl').innerHTML = '<span class="spin">↻</span> Обновление...';
+  try {
+    const [summary, devices, log, zones, scanStats, monitoring] = await Promise.all([
+      api('/api/dashboard/summary'),
+      api('/api/dashboard/devices'),
+      api('/api/dashboard/log?limit=50'),
+      api('/api/dashboard/zones'),
+      api('/api/dashboard/scan_stats'),
+      api('/api/dashboard/monitoring'),
+    ]);
+    _lastDevices = devices;
+    _lastZones   = zones;
+
+    renderSummary(summary, devices);
+    renderDeviceTable(devices);
+    renderZoneChart(devices, zones);
+    renderMiniLog(log);
+    renderLogPage(log);
+    renderAllDevices(devices);
+    renderScanAnalytics(scanStats);
+    renderMonitoringCards(monitoring);
+    renderDevicesManage(devices);
+
+    // Карты — обновляем только зоны если настройки открыты
+    const activePage = document.querySelector('.page.active')?.id;
+    if (activePage === 'page-settings') updateZonesMap(zones);
+
+    setOnline(true);
+    const now = new Date().toLocaleTimeString('ru');
+    document.getElementById('rlbl').textContent = 'Обновлено: ' + now;
+    document.getElementById('dash-sub').textContent = 'Обновлено: ' + new Date().toLocaleString('ru');
+  } catch(e) {
+    setOnline(false);
+    document.getElementById('rlbl').textContent = 'Ошибка: ' + e.message;
+  }
+}
+
+function setOnline(ok) {
+  document.getElementById('srv-dot').className = 'sdot' + (ok ? '' : ' off');
+  document.getElementById('srv-lbl').textContent = ok ? 'Сервер онлайн' : 'Нет связи';
+}
+
+function animCount(id, to) {
+  const el = document.getElementById(id); if (!el) return;
+  const from = parseInt(el.textContent.replace(/\D/g,'')) || 0;
+  if (from === to) { el.textContent = to.toLocaleString('ru'); return; }
+  const steps = 15, diff = to - from; let i = 0;
+  clearInterval(el._t);
+  el._t = setInterval(() => {
+    i++; el.textContent = Math.round(from + diff*(i/steps)).toLocaleString('ru');
+    if (i >= steps) clearInterval(el._t);
+  }, 25);
+}
+
+function batColor(pct) {
+  if (pct > 50) return 'var(--ok)';
+  if (pct > 20) return 'var(--warn)';
+  return 'var(--danger)';
+}
+
+function statusBadge(d) {
+  if (d.is_locked && d.status === 'locked_geo')    return '<span class="badge b-d">⛔ Геоблок</span>';
+  if (d.is_locked && d.status === 'locked_manual') return '<span class="badge b-d">🔒 Ручной блок</span>';
+  return '<span class="badge b-ok">✓ Активен</span>';
+}
+
+function batCell(d) {
+  const pct = d.battery || 0;
+  return `<span style="color:${batColor(pct)};font-weight:500">${pct}%${d.is_charging?' ⚡':''}</span>`;
+}
+
+// ─── ДАШБОРД ─────────────────────────────────────────────────────────────────
+
+function renderSummary(s, devices) {
+  animCount('s-scans',  s.total_scans  || 0);
+  animCount('s-active', s.active       || 0);
+  animCount('s-locked', s.locked       || 0);
+  animCount('s-lowbat', s.low_battery  || 0);
+  let ah = '';
+  devices.filter(d => d.is_locked).forEach(d => {
+    ah += `<div class="alert alert-d"><span>⚠</span><span style="flex:1"><strong>${d.operator||d.id}</strong> — ${d.lock_reason||'заблокирован'}</span><button class="btn btn-ok" onclick="unlockDev('${d.id}')">Разблокировать</button></div>`;
+  });
+  devices.filter(d => (d.battery||0) < 20 && !d.is_locked).forEach(d => {
+    ah += `<div class="alert alert-w">🔋 <span><strong>${d.operator||d.id}</strong> — низкий заряд: ${d.battery||0}%</span></div>`;
+  });
+  document.getElementById('alerts').innerHTML = ah;
+}
+
+function renderDeviceTable(devices) {
+  document.getElementById('dev-tbody').innerHTML = devices.map(d => {
+    const hasGps = d.lat && d.lat !== 0 && d.lon && d.lon !== 0;
+    const zoneTxt = d.location_name || '—';
+    const isOut   = zoneTxt === 'Вне зоны';
+    const zoneCell = hasGps
+      ? `<td><span onclick="focusDevice('${d.id}')" title="Показать на карте" style="cursor:pointer;color:${isOut?'var(--danger)':'var(--accent)'};font-weight:500;text-decoration:underline dotted;text-underline-offset:3px">${isOut?'⚠ Вне зоны':'📍 '+zoneTxt}</span></td>`
+      : `<td style="color:var(--hint);font-size:12px">Без GPS</td>`;
+    return `
+    <tr class="${d.is_locked?'row-d':''}">
+      <td><span class="dot ${d.is_locked?'d-r':(d.battery||0)<20?'d-a':'d-g'}"></span><strong style="font-size:12px">${d.id}</strong></td>
+      <td>${d.operator||'—'}</td>
+      <td>${statusBadge(d)}</td>
+      ${zoneCell}
+      <td><strong>${(d.scans_today||0).toLocaleString('ru')}</strong></td>
+      <td>${batCell(d)}</td>
+      <td style="color:var(--muted);font-size:12px">${d.last_seen_fmt||'—'}</td>
+      <td>${d.is_locked
+        ?`<button class="btn btn-ok" style="font-size:12px" onclick="unlockDev('${d.id}')">Снять блок</button>`
+        :`<button class="btn btn-d" style="font-size:12px" onclick="lockDev('${d.id}')">Блок</button>`
+      }</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" class="loading">Нет устройств</td></tr>';
+}
+
+function renderAllDevices(devices) {
+  document.getElementById('all-dev-tbody').innerHTML = devices.map(d => `
+    <tr>
+      <td style="font-size:11px;color:var(--muted)">${d.id}</td>
+      <td>${d.operator||'—'}</td>
+      <td style="font-size:12px;color:var(--muted)">${d.device_model||'—'}</td>
+      <td>${statusBadge(d)}</td>
+      <td><strong>${(d.scans_today||0).toLocaleString('ru')}</strong></td>
+      <td>${batCell(d)}</td>
+      <td style="color:var(--muted);font-size:12px">${d.last_seen_fmt||'—'}</td>
+      <td>${d.is_locked
+        ?`<button class="btn btn-ok" style="font-size:12px" onclick="unlockDev('${d.id}')">Снять блок</button>`
+        :`<button class="btn btn-d" style="font-size:12px" onclick="lockDev('${d.id}')">Блок</button>`
+      }</td>
+    </tr>`).join('');
+}
+
+const EVT = {
+  'GEO_LOCK':    ['d-r','Выход из зоны'],
+  'GEO_UNLOCK':  ['d-g','Возврат в зону'],
+  'MANUAL_LOCK': ['d-a','Ручная блокировка'],
+  'MANUAL_UNLOCK':['d-b','Разблокирован'],
+};
+
+function renderMiniLog(log) {
+  document.getElementById('mini-log').innerHTML = log.slice(0,7).map(e => {
+    const [cls,lbl] = EVT[e.event]||['d-g',e.event];
+    return `<div class="log-item"><span class="log-time">${e.ts_fmt||''}</span><span class="log-dot ${cls}"></span><div><div class="log-body">${e.device_id} — ${lbl}</div><div class="log-sub">${e.details||''}</div></div></div>`;
+  }).join('') || '<div style="color:var(--hint);font-size:13px">Событий нет</div>';
+}
+
+function renderLogPage(log) {
+  document.getElementById('log-tbody').innerHTML = log.map(e => {
+    const [cls,lbl] = EVT[e.event]||['d-g',e.event];
+    return `<tr><td style="color:var(--hint);font-size:12px;white-space:nowrap">${e.ts_fmt||e.ts}</td><td><strong>${e.device_id}</strong></td><td><span class="dot ${cls}"></span>${lbl}</td><td style="color:var(--muted)">${e.details||'—'}</td></tr>`;
+  }).join('') || '<tr><td colspan="4" class="loading">Событий нет</td></tr>';
+}
+
+function renderZoneChart(devices, zones) {
+  const counts = {}; zones.forEach(z=>counts[z.name]=0); counts['Вне зоны']=0;
+  devices.forEach(d=>{ const loc=d.location_name||'Вне зоны'; counts[loc]=(counts[loc]||0)+1; });
+  const total = devices.length||1;
+  const colors=['#378ADD','#639922','#BA7517','#888780','#E24B4A'];
+  document.getElementById('zone-chart').innerHTML = Object.entries(counts).map(([name,cnt],i)=>{
+    const pct=Math.round((cnt/total)*100);
+    return `<div class="bar-row"><span class="bar-name" title="${name}">${name}</span><div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;background:${colors[i%colors.length]}"></div></div><span class="bar-val">${cnt}</span></div>`;
+  }).join('');
+}
+
+// ─── МОНИТОРИНГ КАРТОЧКИ ─────────────────────────────────────────────────────
+
+function renderMonitoringCards(devices) {
+  if (!devices || !devices.length) {
+    document.getElementById('monitoring-cards').innerHTML = '<div class="loading">Нет устройств</div>';
+    return;
+  }
+  document.getElementById('monitoring-cards').innerHTML = devices.map(d => {
+    const bat    = d.battery || 0;
+    const batCol = batColor(bat);
+    const rssi   = d.wifi_rssi || 0;
+    const wifiCol = rssi >= -60 ? 'var(--ok)' : rssi >= -70 ? 'var(--warn)' : 'var(--danger)';
+    const ramPct = d.ram_pct || 0;
+    const ramCol = ramPct < 70 ? 'var(--ok)' : ramPct < 85 ? 'var(--warn)' : 'var(--danger)';
+    const sto    = d.storage_free_mb || 0;
+    const stoCol = sto > 500 ? 'var(--ok)' : sto > 100 ? 'var(--warn)' : 'var(--danger)';
+    const hasGps     = d.has_gps;
+    const hasAnyGps  = d.has_any_gps;
+    const isPinned   = d.pinned_zone && d.pinned_zone !== '';
+    const zoneLbl    = isPinned
+      ? `📌 <strong>${d.pinned_zone}</strong> <span style="font-size:11px;color:var(--muted)">(привязана вручную)</span>`
+      : (d.location_name || '—');
+    const gpsStatus  = hasGps ? '📍 GPS активен' : hasAnyGps ? '📍 Последн. GPS' : '📍 Без GPS';
+    const gpsCol     = hasGps ? 'var(--ok)' : hasAnyGps ? 'var(--warn)' : 'var(--hint)';
+
+    // Активность экрана
+    const screenMins  = d.screen_on_minutes || 0;
+    const uptimeMins  = d.uptime_minutes || 1;
+    const screenPct   = Math.min(Math.round(screenMins / uptimeMins * 100), 100);
+    const screenH     = Math.floor(screenMins / 60);
+    const screenM     = screenMins % 60;
+    const screenFmt   = screenH > 0 ? `${screenH} ч ${screenM} мин` : `${screenM} мин`;
+    const screenCol   = screenPct > 70 ? 'var(--ok)' : screenPct > 30 ? 'var(--warn)' : 'var(--muted)';
+
+    return `
+    <div class="mon-card">
+      <div class="mon-header">
+        <div>
+          <div class="mon-name">${d.operator||'—'}</div>
+          <div class="mon-sub">${d.device_model||d.id} · ${d.last_seen_fmt||'—'}</div>
+          <div style="font-size:12px;margin-top:3px">${zoneLbl}</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+          ${(hasGps || hasAnyGps)
+            ? `<button onclick="openMapModal('${d.id}')" style="background:var(--blue-bg);color:var(--accent);border:1px solid #bbd6f5;border-radius:7px;padding:5px 12px;font-size:12px;cursor:pointer;font-weight:500">📍 На карте${!hasGps&&hasAnyGps?' (посл.)':''}</button>`
+            : `<span style="font-size:12px;color:var(--hint)">📍 Без GPS</span>`
+          }
+          <button onclick="openPinZoneModal('${d.id}','${(d.operator||d.id).replace(/'/g,"\\'")}','${(d.pinned_zone||'').replace(/'/g,"\\'")}' )"
+            style="background:${isPinned?'var(--amber-bg)':'var(--bg)'};color:${isPinned?'var(--warn)':'var(--muted)'};border:1px solid var(--border);border-radius:7px;padding:5px 10px;font-size:12px;cursor:pointer">
+            📌 ${isPinned ? 'Привязана' : 'Привязать зону'}
+          </button>
+          ${d.screen_on ? '<span class="badge b-b">🖥 Экран вкл</span>' : '<span class="badge" style="background:var(--bg)">💤 Экран выкл</span>'}
+          ${d.is_locked ? '<span class="badge b-d">🔒 Заблокирован</span>' : '<span class="badge b-ok">✓ Активен</span>'}
+        </div>
+      </div>
+      <div class="mon-grid" style="grid-template-columns:repeat(6,1fr)">
+        <div class="mon-metric">
+          <div class="mon-val" style="color:${batCol}">${bat}%</div>
+          <div class="mon-lbl">🔋 Батарея</div>
+          <div class="mon-sub2">${d.is_charging ? '⚡ Заряжается' : (d.battery_temp ? d.battery_temp+'°C' : '—')}</div>
+          <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${bat}%;background:${batCol};transition:width .5s"></div></div>
+        </div>
+        <div class="mon-metric">
+          <div class="mon-val" style="color:${wifiCol}">${rssi||'—'}</div>
+          <div class="mon-lbl">📶 WiFi dBm</div>
+          <div class="mon-sub2">${d.wifi_quality||'—'}</div>
+          <div class="mon-sub2">${(d.wifi_ssid||'').replace(/"/g,'')}</div>
+          <div class="mon-sub2">${d.wifi_speed ? d.wifi_speed+' Мбит/с' : ''}</div>
+        </div>
+        <div class="mon-metric">
+          <div class="mon-val" style="color:${ramCol}">${ramPct}%</div>
+          <div class="mon-lbl">💾 RAM</div>
+          <div class="mon-sub2">${d.ram_used_mb||0} / ${d.ram_total_mb||0} МБ</div>
+          <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${ramPct}%;background:${ramCol};transition:width .5s"></div></div>
+        </div>
+        <div class="mon-metric">
+          <div class="mon-val" style="color:${stoCol}">${sto > 1024 ? (sto/1024).toFixed(1)+'ГБ' : sto}</div>
+          <div class="mon-lbl">💿 Диск своб.</div>
+          <div class="mon-sub2">${sto > 1024 ? (sto/1024).toFixed(1)+' ГБ' : sto+' МБ'}</div>
+        </div>
+        <div class="mon-metric">
+          <div class="mon-val" style="font-size:15px">${d.uptime_fmt||'—'}</div>
+          <div class="mon-lbl">⏱ Работает</div>
+          <div class="mon-sub2">${(d.scans_today||0).toLocaleString('ru')} сканов</div>
+          <div class="mon-sub2" style="color:${gpsCol}">${gpsStatus}</div>
+        </div>
+        <div class="mon-metric" style="background:${screenPct>50?'var(--green-bg)':screenPct>20?'var(--amber-bg)':'var(--bg)'}">
+          <div class="mon-val" style="color:${screenCol};font-size:15px">${screenMins>0?screenFmt:'—'}</div>
+          <div class="mon-lbl">🖥 Экран активен</div>
+          <div class="mon-sub2">${screenMins>0?screenPct+'% от uptime':'Нет данных'}</div>
+          <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:6px">
+            <div style="height:100%;width:${screenPct}%;background:${screenCol};transition:width .5s"></div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─── МОДАЛКА ПРИВЯЗКИ ЗОНЫ ───────────────────────────────────────────────────
+
+let _pinDeviceId = '';
+
+function openPinZoneModal(deviceId, operatorName, currentPinned) {
+  _pinDeviceId = deviceId;
+  document.getElementById('pin-device-name').textContent = operatorName;
+  document.getElementById('pin-current-info').textContent =
+    currentPinned ? `Текущая привязка: ${currentPinned}` : 'Привязка не установлена — зона определяется по GPS';
+
+  // Заполняем список зон
+  const sel = document.getElementById('pin-zone-select');
+  sel.innerHTML = '<option value="">— Без привязки (использовать GPS) —</option>';
+  (_lastZones||[]).forEach(z => {
+    const opt = document.createElement('option');
+    opt.value = z.name;
+    opt.textContent = z.name + (z.active ? '' : ' (выкл)');
+    opt.selected = z.name === currentPinned;
+    sel.appendChild(opt);
+  });
+
+  document.getElementById('pin-modal').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+function closePinModal() {
+  document.getElementById('pin-modal').style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+async function savePinZone() {
+  const zoneName = document.getElementById('pin-zone-select').value;
+  try {
+    await api(`/api/device/${_pinDeviceId}/set_zone`, {
+      method: 'POST',
+      body: JSON.stringify({ zone_name: zoneName })
+    });
+    closePinModal();
+    loadAll();
+    const msg = zoneName ? `Зона "${zoneName}" привязана` : 'Привязка снята';
+    // Показываем статус без alert
+    const info = document.getElementById('pin-current-info');
+    if (info) info.textContent = msg;
+  } catch(e) {
+    alert('Ошибка: ' + e.message);
+  }
+}
+
+async function clearPinZone() {
+  try {
+    await api(`/api/device/${_pinDeviceId}/set_zone`, {
+      method: 'POST',
+      body: JSON.stringify({ zone_name: '' })
+    });
+    closePinModal();
+    loadAll();
+  } catch(e) {
+    alert('Ошибка: ' + e.message);
+  }
+}
+
+document.getElementById('pin-modal').addEventListener('click', function(e) {
+  if (e.target === this) closePinModal();
+});
+
+// ─── МОДАЛЬНАЯ КАРТА ─────────────────────────────────────────────────────────
+
+let modalMap = null, modalMarkers = [], modalCircles = [];
+
+function openMapModal(deviceId) {
+  const device = _lastDevices.find(d => d.id === deviceId);
+  if (!device) return;
+
+  // Используем флаги от сервера
+  const hasGps    = device.has_gps;
+  const hasAnyGps = device.has_any_gps;
+  const lat = hasGps ? device.lat : (device.last_lat || 0);
+  const lon = hasGps ? device.lon : (device.last_lon || 0);
+  const isLastGps = !hasGps && hasAnyGps;
+
+  if (!lat || lat === 0) {
+    alert('GPS координаты недоступны для этого устройства — данные ещё не поступали');
+    return;
+  }
+
+  const bat      = device.battery || 0;
+  const batCol   = batColor(bat);
+  const isOut    = (device.location_name || '') === 'Вне зоны';
+  const isPinned = device.pinned_zone && device.pinned_zone !== '';
+
+  document.getElementById('modal-title').textContent = device.operator || device.id;
+  document.getElementById('modal-sub').innerHTML =
+    `${device.device_model || device.id} · ${device.last_seen_fmt || '—'}` +
+    (isLastGps ? ' · <span style="color:var(--warn)">⏱ Последнее известное расположение</span>' : '');
+  document.getElementById('modal-gmaps').href = `https://maps.google.com/?q=${lat},${lon}`;
+
+  document.getElementById('modal-info').innerHTML = `
+    <span>🔋 <strong style="color:${batCol}">${bat}%${device.is_charging?' ⚡':''}</strong></span>
+    <span>📶 <strong>${device.wifi_rssi||'—'} dBm</strong> · ${device.wifi_quality||'—'}</span>
+    <span>📦 Сканов: <strong>${device.scans_today||0}</strong></span>
+    <span style="color:${isPinned?'var(--warn)':isOut?'var(--danger)':'var(--ok)'}">
+      ${isPinned ? '📌 '+device.pinned_zone+' (привязана)' : '📍 '+(device.location_name||'—')}
+    </span>
+    <span style="color:var(--muted);font-size:12px">🌐 ${lat.toFixed(6)}, ${lon.toFixed(6)}</span>
+    <span style="margin-left:auto">${device.is_locked
+      ? `<button onclick="unlockDev('${device.id}')" style="background:#EAF3DE;color:#3B6D11;border:none;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer">🔓 Разблокировать</button>`
+      : `<button onclick="lockDev('${device.id}')" style="background:#FCEBEB;color:#A32D2D;border:none;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer">🔒 Заблокировать</button>`
+    }</span>`;
+
+  const modal = document.getElementById('map-modal');
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+
+  setTimeout(() => {
+    if (!modalMap) {
+      modalMap = L.map('modal-map').setView([lat, lon], 16);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19, crossOrigin: true
+      }).addTo(modalMap);
+    }
+
+    modalMarkers.forEach(m => m.remove()); modalMarkers = [];
+    modalCircles.forEach(c => c.remove()); modalCircles = [];
+
+    // Геозоны
+    (_lastZones||[]).filter(z => z.active).forEach(z => {
+      const c = L.circle([z.lat, z.lon], {
+        radius: z.radius_m, color: '#185FA5',
+        fillColor: '#E6F1FB', fillOpacity: 0.2, weight: 2, dashArray: '6 3'
+      }).addTo(modalMap);
+      c.bindTooltip(`📍 ${z.name}`, { sticky: true });
+      modalCircles.push(c);
+    });
+
+    // Маркер ТСД
+    const color = device.is_locked ? '#E24B4A' : bat < 20 ? '#BA7517' : '#3B6D11';
+    const iconChar = isLastGps ? '⏱' : (device.is_locked ? '🔒' : bat < 20 ? '🪫' : '📱');
+    const borderStyle = isLastGps ? '3px dashed #BA7517' : '3px solid #fff';
+    const bgColor = isLastGps ? '#BA7517' : color;
+
+    const divIcon = L.divIcon({
+      html: `<div style="background:${bgColor};color:#fff;border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:20px;border:${borderStyle};box-shadow:0 3px 12px rgba(0,0,0,.4)">${iconChar}</div>`,
+      iconSize: [44,44], iconAnchor: [22,22], className: ''
+    });
+
+    const marker = L.marker([lat, lon], { icon: divIcon }).addTo(modalMap);
+    marker.bindPopup(`
+      <div style="font-family:system-ui;font-size:13px;min-width:160px">
+        <strong>${device.operator||'—'}</strong><br>
+        ${isLastGps ? '<span style="color:#BA7517;font-size:11px">⏱ Последнее известное место</span><br>' : ''}
+        ${device.device_model||''}<br>
+        🔋 ${bat}% · 📦 ${device.scans_today||0} сканов
+      </div>`);
+    marker.openPopup();
+    modalMarkers.push(marker);
+
+    modalMap.setView([lat, lon], 17);
+    modalMap.invalidateSize();
+  }, 80);
+}
+
+function closeMapModal() {
+  document.getElementById('map-modal').style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+// Закрытие по клику на фон
+document.getElementById('map-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeMapModal();
+});
+
+// ─── focusDevice из таблицы дашборда ─────────────────────────────────────────
+function focusDevice(deviceId) {
+  openMapModal(deviceId);
+}
+
+// Старая функция updateMonMap больше не нужна — оставляем пустой
+function updateMonMap() {}
+
+// ─── КАРТА ГЕОЗОН (НАСТРОЙКИ) ─────────────────────────────────────────────────
+
+let zonesMap = null;
+let zmMarkers = [];   // маркеры центров зон
+let zmCircles = [];   // круги зон
+let zoneRowIdx = 0;   // счётчик строк для уникальных ключей
+
+function updateZonesMap(zones) {
+  const el = document.getElementById('zones-map');
+  if (!el) return;
+
+  const center = zones.length > 0 ? [zones[0].lat, zones[0].lon] : [43.238, 76.889];
+
+  if (!zonesMap) {
+    zonesMap = L.map('zones-map').setView(center, 14);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19, crossOrigin: true
+    }).addTo(zonesMap);
+
+    // Клик по карте → добавляем зону
+    zonesMap.on('click', e => addZoneAtPoint(e.latlng.lat, e.latlng.lng));
+  }
+
+  // Полная перерисовка зон из таблицы только при первой загрузке
+  // (если таблица ещё не редактировалась)
+  if (document.getElementById('zones-ed').querySelector('.loading')) {
+    drawAllZonesFromData(zones);
+  }
+
+  setTimeout(() => { if (zonesMap) zonesMap.invalidateSize(); }, 80);
+}
+
+function drawAllZonesFromData(zones) {
+  // Очищаем
+  zmMarkers.forEach(m => m.remove()); zmMarkers = [];
+  zmCircles.forEach(c => c.remove()); zmCircles = [];
+
+  // Рисуем каждую зону и добавляем строку в таблицу
+  const container = document.getElementById('zones-ed');
+  container.innerHTML = '';
+  zoneRowIdx = 0;
+
+  zones.forEach(z => addZoneRow(z.lat, z.lon, z.name, z.radius_m, z.active, z.id));
+
+  // Подгоняем вид
+  if (zmCircles.length > 0) {
+    try { zonesMap.fitBounds(L.featureGroup(zmCircles).getBounds().pad(0.3)); } catch(e) {}
+  }
+}
+
+function addZoneAtPoint(lat, lng) {
+  addZoneRow(lat, lng, 'Новая зона', 300, 1, '');
+  // Подгоняем вид на новую зону
+  zonesMap.setView([lat, lng], Math.max(zonesMap.getZoom(), 15));
+}
+
+function addZoneCenter() {
+  if (!zonesMap) return;
+  const c = zonesMap.getCenter();
+  addZoneAtPoint(c.lat, c.lng);
+}
+
+function addZoneRow(lat, lon, name, radius, active, zoneId) {
+  const idx = zoneRowIdx++;
+  const key = 'zr-' + idx;
+
+  // Добавляем строку в таблицу
+  const container = document.getElementById('zones-ed');
+  const row = document.createElement('div');
+  row.className = 'zone-row';
+  row.dataset.key = key;
+  row.dataset.zoneId = zoneId || '';
+  row.innerHTML = `
+    <input class="z-input z-name" value="${name}" placeholder="Название">
+    <input class="z-input z-lat"  value="${(+lat).toFixed(5)}" type="number" step="0.00001">
+    <input class="z-input z-lon"  value="${(+lon).toFixed(5)}" type="number" step="0.00001">
+    <input class="z-input z-rad"  value="${radius}" type="number" min="10" max="99999">
+    <button class="z-toggle" onclick="toggleActive(this)" data-on="${active?1:0}"
+      style="border:none;border-radius:6px;color:#fff;cursor:pointer;font-size:11px;font-weight:600;padding:5px 4px;background:${active?'#639922':'#a09f99'}">
+      ${active?'ВКЛ':'ВЫКЛ'}
+    </button>
+    <button onclick="removeZoneRow(this)" style="background:none;border:1px solid #F0959580;border-radius:6px;color:var(--danger);cursor:pointer;font-size:15px;padding:3px 7px">✕</button>`;
+  container.appendChild(row);
+
+  // Рисуем на карте
+  const col = active ? '#185FA5' : '#a09f99';
+  const fill = active ? '#E6F1FB' : '#f0efea';
+
+  const circle = L.circle([lat, lon], {
+    radius: +radius, color: col, fillColor: fill, fillOpacity: 0.3, weight: 2
+  }).addTo(zonesMap);
+
+  const marker = L.marker([lat, lon], {
+    draggable: true,
+    icon: L.divIcon({
+      html: `<div style="background:${col};border:2px solid #fff;border-radius:50%;width:16px;height:16px;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>`,
+      iconSize: [16,16], iconAnchor: [8,8], className: ''
+    })
+  }).addTo(zonesMap);
+  marker.bindTooltip(name, { permanent: true, direction: 'top', offset: [0,-10], className: '' });
+
+  zmMarkers.push(marker);
+  zmCircles.push(circle);
+  const mi = zmMarkers.length - 1;
+
+  // Перетаскивание маркера → обновляем поля и круг
+  marker.on('drag', () => {
+    const p = marker.getLatLng();
+    circle.setLatLng(p);
+    row.querySelector('.z-lat').value = p.lat.toFixed(5);
+    row.querySelector('.z-lon').value = p.lng.toFixed(5);
+  });
+
+  // Изменение полей → обновляем карту
+  row.querySelector('.z-lat').addEventListener('change', () => {
+    const p = [+row.querySelector('.z-lat').value, +row.querySelector('.z-lon').value];
+    marker.setLatLng(p); circle.setLatLng(p);
+  });
+  row.querySelector('.z-lon').addEventListener('change', () => {
+    const p = [+row.querySelector('.z-lat').value, +row.querySelector('.z-lon').value];
+    marker.setLatLng(p); circle.setLatLng(p);
+  });
+  row.querySelector('.z-rad').addEventListener('input', () => {
+    circle.setRadius(+row.querySelector('.z-rad').value || 300);
+  });
+  row.querySelector('.z-name').addEventListener('input', () => {
+    marker.setTooltipContent(row.querySelector('.z-name').value || 'Зона');
+  });
+
+  // Кнопка ВКЛ/ВЫКЛ → меняем цвет круга
+  row.querySelector('.z-toggle').addEventListener('click', () => {
+    const on = row.querySelector('.z-toggle').dataset.on === '1';
+    const nc = on ? '#a09f99' : '#185FA5';
+    const nf = on ? '#f0efea' : '#E6F1FB';
+    circle.setStyle({ color: nc, fillColor: nf });
+    marker.setIcon(L.divIcon({
+      html: `<div style="background:${nc};border:2px solid #fff;border-radius:50%;width:16px;height:16px;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>`,
+      iconSize: [16,16], iconAnchor: [8,8], className: ''
+    }));
+  });
+
+  return { marker, circle, row };
+}
+
+function toggleActive(btn) {
+  const on = btn.dataset.on === '1';
+  btn.dataset.on  = on ? '0' : '1';
+  btn.textContent = on ? 'ВЫКЛ' : 'ВКЛ';
+  btn.style.background = on ? '#a09f99' : '#639922';
+}
+
+function removeZoneRow(btn) {
+  const row = btn.closest('.zone-row');
+  const key = row.dataset.key;
+  const idx = [...document.querySelectorAll('.zone-row')].indexOf(row);
+  // Удаляем с карты
+  if (zmMarkers[idx]) { zmMarkers[idx].remove(); zmMarkers.splice(idx, 1); }
+  if (zmCircles[idx]) { zmCircles[idx].remove(); zmCircles.splice(idx, 1); }
+  row.remove();
+}
+
+async function saveZones() {
+  const rows = document.querySelectorAll('#zones-ed .zone-row');
+  const zones = [];
+  let err = false;
+  rows.forEach(row => {
+    const name = row.querySelector('.z-name').value.trim();
+    const lat  = parseFloat(row.querySelector('.z-lat').value);
+    const lon  = parseFloat(row.querySelector('.z-lon').value);
+    const rad  = parseFloat(row.querySelector('.z-rad').value);
+    const on   = row.querySelector('.z-toggle').dataset.on;
+    if (!name || isNaN(lat) || isNaN(lon) || isNaN(rad)) { err = true; return; }
+    zones.push({ name, lat, lon, radius_m: rad, active: parseInt(on) });
+  });
+
+  const st = document.getElementById('zones-status');
+  if (err) { st.innerHTML = '<span style="color:var(--danger)">❌ Заполните все поля</span>'; return; }
+  st.innerHTML = '<span style="color:var(--muted)">Сохранение...</span>';
+
+  try {
+    const r = await api('/api/zones/save_all', { method:'POST', body: JSON.stringify(zones) });
+    st.innerHTML = `<span style="color:var(--ok)">✓ Сохранено ${r.saved} зон — вступит в силу при следующем heartbeat ТСД (до 30 сек)</span>`;
+    loadAll();
+  } catch(e) {
+    st.innerHTML = `<span style="color:var(--danger)">❌ Ошибка: ${e.message}</span>`;
+  }
+}
+
+// ─── АНАЛИТИКА ────────────────────────────────────────────────────────────────
+
+function renderScanAnalytics(s) {
+  const total = s.total || 0, success = s.total_success || 0, failed = s.total_failed || 0;
+  const rate = total > 0 ? Math.round((success/total)*100) : 0;
+  animCount('a-total', total); animCount('a-success', success); animCount('a-failed', failed);
+  document.getElementById('a-rate').textContent = rate + '%';
+
+  document.getElementById('dev-scan-stats').innerHTML = (s.by_device||[]).length ? (s.by_device).map(d => {
+    const tot=d.total||0, ok=d.success||0, err=d.failed||0;
+    const okPct=tot>0?Math.round(ok/tot*100):0, errPct=tot>0?Math.round(err/tot*100):0;
+    return `<div class="dev-scan-row"><div style="flex:1">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="font-weight:500">${d.operator||d.id}</span>
+        <span style="font-size:12px;color:var(--muted)">${tot.toLocaleString('ru')} сканов</span>
+      </div>
+      <div style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--bg)">
+        <div style="width:${okPct}%;background:#639922;transition:width .5s"></div>
+        <div style="width:${errPct}%;background:#E24B4A;transition:width .5s"></div>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:4px">
+        <span style="font-size:11px;color:var(--ok)">✓ ${ok} (${okPct}%)</span>
+        <span style="font-size:11px;color:var(--danger)">✗ ${err} не в плане (${errPct}%)</span>
+      </div>
+    </div></div>`;
+  }).join('') : '<div style="color:var(--hint);font-size:13px">Нет данных</div>';
+
+  document.getElementById('top-success').innerHTML = (s.top_success||[]).length
+    ? s.top_success.map((p,i)=>`<div class="prod-row"><div style="flex:1;overflow:hidden;margin-right:8px"><div class="prod-name">${i+1}. ${p.name||p.barcode}</div><div class="prod-barcode">${p.barcode}</div></div><div class="prod-cnt-ok">${p.cnt}</div></div>`).join('')
+    : '<div style="color:var(--hint);font-size:13px">Нет данных</div>';
+
+  document.getElementById('top-failed').innerHTML = (s.top_failed||[]).length
+    ? s.top_failed.map((p,i)=>`<div class="prod-row"><div style="flex:1;overflow:hidden;margin-right:8px"><div class="prod-name">${i+1}. ${p.name||p.barcode}</div><div class="prod-barcode">${p.barcode}</div></div><div class="prod-cnt-err">${p.cnt}</div></div>`).join('')
+    : '<div style="color:var(--hint);font-size:13px">Нет данных</div>';
+
+  document.getElementById('recent-tbody').innerHTML = (s.recent||[]).map(r=>`
+    <tr>
+      <td style="color:var(--hint);white-space:nowrap">${r.ts_fmt||''}</td>
+      <td>${r.operator||'—'}</td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.name||'—'}</td>
+      <td style="font-family:monospace;font-size:11px;color:var(--muted)">${r.barcode||'—'}</td>
+      <td style="font-size:11px;color:var(--muted)">${r.result||'—'}</td>
+      <td>${r.is_success?'<span class="badge b-ok">✓ Успех</span>':'<span class="badge b-d">✗ Не в плане</span>'}</td>
+    </tr>`).join('') || '<tr><td colspan="6" class="loading">Нет данных</td></tr>';
+}
+
+// ─── НАСТРОЙКИ — УПРАВЛЕНИЕ УСТРОЙСТВАМИ ─────────────────────────────────────
+
+function renderDevicesManage(devices) {
+  const el = document.getElementById('devices-manage');
+  if (!el) return;
+  el.innerHTML = devices.length ? `
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr>
+        <th style="padding:7px 10px;font-size:11px;color:var(--muted);text-transform:uppercase;background:var(--bg);border-bottom:1px solid var(--border);text-align:left">Устройство</th>
+        <th style="padding:7px 10px;font-size:11px;color:var(--muted);text-transform:uppercase;background:var(--bg);border-bottom:1px solid var(--border);text-align:left">Оператор</th>
+        <th style="padding:7px 10px;font-size:11px;color:var(--muted);text-transform:uppercase;background:var(--bg);border-bottom:1px solid var(--border);text-align:left">Статус</th>
+        <th style="padding:7px 10px;font-size:11px;color:var(--muted);text-transform:uppercase;background:var(--bg);border-bottom:1px solid var(--border);text-align:left">Действие</th>
+      </tr></thead>
+      <tbody>${devices.map(d=>`
+        <tr style="border-bottom:1px solid var(--border)">
+          <td style="padding:8px 10px;font-size:11px;color:var(--muted);font-family:monospace">${d.id}</td>
+          <td style="padding:8px 10px">${d.operator||'—'}</td>
+          <td style="padding:8px 10px">${statusBadge(d)}</td>
+          <td style="padding:8px 10px">${d.is_locked
+            ?`<button class="btn btn-ok" style="font-size:12px;padding:4px 10px" onclick="unlockDev('${d.id}')">Разблокировать</button>`
+            :`<button class="btn btn-d" style="font-size:12px;padding:4px 10px" onclick="lockDev('${d.id}')">Заблокировать</button>`
+          }</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>` : '<div style="color:var(--hint);font-size:13px">Нет устройств</div>';
+}
+
+// ─── ДЕЙСТВИЯ ─────────────────────────────────────────────────────────────────
+
+async function lockDev(id) {
+  const reason = prompt(`Причина блокировки:`, 'Ручная блокировка') || 'Ручная блокировка';
+  try { await api(`/api/device/${id}/lock`,{method:'POST',body:JSON.stringify({reason})}); loadAll(); }
+  catch(e) { alert('Ошибка: '+e.message); }
+}
+async function unlockDev(id) {
+  try { await api(`/api/device/${id}/unlock`,{method:'POST',body:'{}'}); loadAll(); }
+  catch(e) { alert('Ошибка: '+e.message); }
+}
+async function unlockAllDevices() {
+  if (!confirm('Разблокировать все устройства?')) return;
+  try {
+    const devs = await api('/api/dashboard/devices');
+    await Promise.all(devs.filter(d=>d.is_locked).map(d=>api(`/api/device/${d.id}/unlock`,{method:'POST',body:'{}'})));
+    loadAll();
+  } catch(e) { alert('Ошибка: '+e.message); }
+}
+async function lockAllDevices() {
+  const reason = prompt('Причина блокировки всех:', 'Блокировка администратором');
+  if (!reason) return;
+  try {
+    const devs = await api('/api/dashboard/devices');
+    await Promise.all(devs.filter(d=>!d.is_locked).map(d=>api(`/api/device/${d.id}/lock`,{method:'POST',body:JSON.stringify({reason})})));
+    loadAll();
+  } catch(e) { alert('Ошибка: '+e.message); }
+}
+async function clearAllScans() {
+  if (!confirm('Удалить всю историю сканов? Это необратимо!')) return;
+  alert('Функция в разработке');
+}
+async function clearAllLogs() {
+  if (!confirm('Удалить весь журнал событий? Это необратимо!')) return;
+  alert('Функция в разработке');
+}
+
+// ─── НАСТРОЙКИ ПОДКЛЮЧЕНИЯ ────────────────────────────────────────────────────
+
+function saveSettings() {
+  BASE = document.getElementById('cfg-url').value.trim().replace(/\/$/, '');
+  KEY  = document.getElementById('cfg-key').value.trim();
+  document.getElementById('api-url').value = BASE;
+  document.getElementById('api-key').value = KEY;
+  localStorage.setItem('tsd_url', BASE);
+  localStorage.setItem('tsd_key', KEY);
+  localStorage.setItem('tsd_iv', document.getElementById('cfg-iv').value);
+  connect();
+  document.getElementById('conn-status').innerHTML = '<span style="color:var(--ok)">✓ Настройки сохранены</span>';
+}
+
+async function testConnection() {
+  document.getElementById('conn-status').textContent = 'Проверка...';
+  try {
+    const r = await api('/api/dashboard/summary');
+    document.getElementById('conn-status').innerHTML =
+      `<span style="color:var(--ok)">✓ Подключено — ${r.total_devices} устройств, ${r.total_scans} сканов</span>`;
+  } catch(e) {
+    document.getElementById('conn-status').innerHTML =
+      `<span style="color:var(--danger)">❌ Нет связи: ${e.message}</span>`;
+  }
+}
+
+// ─── БИЗНЕС-АНАЛИТИКА ────────────────────────────────────────────────────────
+
+let _bizPeriod = 'month';
+let _charts = {};
+
+function destroyChart(key) {
+  if (_charts[key]) { _charts[key].destroy(); delete _charts[key]; }
+}
+
+async function loadBiz(period) {
+  _bizPeriod = period;
+  ['today','week','month'].forEach(p => {
+    const btn = document.getElementById('biz-btn-'+p);
+    if (!btn) return;
+    const active = p === period;
+    btn.className = active ? 'btn btn-p' : 'btn';
+  });
+  document.getElementById('biz-period-sub').textContent = 'Загрузка...';
+
+  try {
+    const d = await api('/api/analytics/business?period=' + period);
+    document.getElementById('biz-period-sub').textContent =
+      `${d.period} · ${d.date_from} — ${d.date_to} · vs «${d.prev_period}»`;
+    document.getElementById('biz-period-lbl').textContent = d.period;
+
+    renderBizKpi(d);
+    renderBizInsights(d);
+    renderBizShifts(d);
+    renderBizStaff(d);
+    renderBizGoods(d);
+    renderBizHeatmap(d);
+    renderChartDaily(d);
+    renderChartHourly(d);
+    renderChartStaffCompare(d);
+    renderChartGoods(d);
+  } catch(e) {
+    document.getElementById('biz-period-sub').textContent = 'Ошибка: ' + e.message;
+  }
+}
+
+// ── KPI 6 карточек ──────────────────────────────────────────────────────────
+
+function trend(change) {
+  if (change === null || change === undefined) return '';
+  const up = change >= 0;
+  return ` <span style="font-size:11px;font-weight:600;color:${up?'var(--ok)':'var(--danger)'}">${up?'▲':'▼'}${Math.abs(change)}%</span>`;
+}
+
+function renderBizKpi(d) {
+  const k = d.kpi;
+  const rateCol = k.rate >= 90 ? 'var(--ok)' : k.rate >= 70 ? 'var(--warn)' : 'var(--danger)';
+  const rateCard = k.rate >= 90 ? 'var(--green-bg)' : k.rate >= 70 ? 'var(--amber-bg)' : 'var(--red-bg)';
+
+  const cards = [
+    { icon:'📦', lbl:'Всего сканов',    val:k.total.toLocaleString('ru'),
+      sub:`Пред: ${k.prev_total.toLocaleString('ru')}${trend(k.change_total)}`, subc:'var(--muted)', bg:'var(--surface)' },
+    { icon:'✅', lbl:'Успешных',        val:k.success.toLocaleString('ru'),
+      sub:`${Math.round(k.success/Math.max(k.total,1)*100)}% от всех`, subc:'var(--ok)', bg:'var(--green-bg)' },
+    { icon:'❌', lbl:'Ошибок',          val:k.failed.toLocaleString('ru'),
+      sub:`Не найдено в плане`, subc:'var(--danger)', bg:k.failed>0?'var(--red-bg)':'var(--surface)' },
+    { icon:'📈', lbl:'% успешных',      val:k.rate+'%',
+      sub:`Пред: ${k.prev_rate}%${trend(k.change_rate)}`, subc:rateCol, bg:rateCard },
+    { icon:'📱', lbl:'Активных ТСД',    val:d.active_devices,
+      sub:`Блокировок: ${d.locks_count}`, subc:d.locks_count>0?'var(--danger)':'var(--muted)', bg:'var(--surface)' },
+    { icon:'📊', lbl:'Сред. в день',    val:d.avg_daily.toLocaleString('ru'),
+      sub:`Пик: ${d.peak_hour}`, subc:'var(--muted)', bg:'var(--surface)' },
+  ];
+
+  document.getElementById('biz-kpi').innerHTML = cards.map(c => `
+    <div class="stat" style="background:${c.bg}">
+      <div class="stat-lbl">${c.icon} ${c.lbl}</div>
+      <div class="stat-val" style="font-size:22px">${c.val}</div>
+      <div style="font-size:12px;color:${c.subc};margin-top:4px">${c.sub}</div>
+    </div>`).join('');
+}
+
+// ── Инсайты ─────────────────────────────────────────────────────────────────
+
+function renderBizInsights(d) {
+  const insights = [
+    { icon:'🏅', title:'Лучший день недели', value: d.best_dow,
+      desc:'Наибольшее число сканов' },
+    { icon:'⚡', title:'Пиковый час',        value: d.peak_hour,
+      desc:'Час максимальной нагрузки' },
+    { icon:'📊', title:'Среднее в день',     value: d.avg_daily.toLocaleString('ru') + ' сканов',
+      desc:`За период ${d.period.toLowerCase()}` },
+  ];
+  document.getElementById('biz-insights').innerHTML = insights.map(i => `
+    <div class="panel" style="display:flex;align-items:center;gap:14px;padding:.9rem 1.1rem">
+      <div style="font-size:28px">${i.icon}</div>
+      <div>
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">${i.title}</div>
+        <div style="font-size:20px;font-weight:700;margin:2px 0">${i.value}</div>
+        <div style="font-size:11px;color:var(--hint)">${i.desc}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Смены ────────────────────────────────────────────────────────────────────
+
+function renderBizShifts(d) {
+  const shifts = d.shifts || [];
+  const maxShift = Math.max(...shifts.map(s => s.total), 1);
+  const shiftColors = { 'Утро 06-14': '#378ADD', 'День 14-22': '#BA7517', 'Ночь 22-06': '#185FA5' };
+
+  document.getElementById('biz-shifts').innerHTML = shifts.length ? shifts.map(s => {
+    const pct  = Math.round(s.total / maxShift * 100);
+    const rate = Math.round((s.success || 0) / Math.max(s.total, 1) * 100);
+    const col  = shiftColors[s.shift] || 'var(--accent)';
+    return `
+      <div style="flex:1;min-width:180px;background:var(--bg);border-radius:10px;padding:14px 16px">
+        <div style="font-weight:600;font-size:14px;color:${col};margin-bottom:8px">${s.shift}</div>
+        <div style="font-size:22px;font-weight:700">${s.total.toLocaleString('ru')}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">✅ ${rate}% успешных</div>
+        <div style="height:4px;background:var(--border);border-radius:2px;margin-top:10px;overflow:hidden">
+          <div style="height:100%;width:${pct}%;background:${col};border-radius:2px"></div>
+        </div>
+      </div>`;
+  }).join('') : '<div style="color:var(--hint);font-size:13px">Нет данных</div>';
+}
+
+// ── Рейтинг сотрудников ──────────────────────────────────────────────────────
+
+function renderBizStaff(d) {
+  const staff = d.staff || [];
+  if (!staff.length) {
+    document.getElementById('biz-staff').innerHTML = '<tr><td colspan="9" class="loading">Нет данных за период</td></tr>';
+    return;
+  }
+  const maxTotal = Math.max(...staff.map(s => s.total), 1);
+  document.getElementById('biz-staff').innerHTML = staff.map((s, i) => {
+    const medal    = ['🥇','🥈','🥉'][i] || `${i+1}`;
+    const rateCol  = s.rate >= 90 ? 'var(--ok)' : s.rate >= 70 ? 'var(--warn)' : 'var(--danger)';
+    const barW     = Math.round(s.total / maxTotal * 100);
+    const stars    = Math.round(s.rate / 100 * 5);
+    return `<tr style="${i===0?'background:linear-gradient(90deg,#fffbea,transparent)':''}">
+      <td style="font-size:18px;text-align:center;padding:10px 8px">${medal}</td>
+      <td style="padding:10px 14px">
+        <div style="font-weight:600">${s.operator||'—'}</div>
+        <div style="height:3px;background:var(--bg);border-radius:2px;margin-top:5px;width:100px;overflow:hidden">
+          <div style="height:100%;width:${barW}%;background:var(--accent);border-radius:2px;transition:width .5s"></div>
+        </div>
+      </td>
+      <td><strong>${s.total.toLocaleString('ru')}</strong></td>
+      <td style="color:var(--ok)">${s.success.toLocaleString('ru')}</td>
+      <td style="color:var(--danger)">${s.failed.toLocaleString('ru')}</td>
+      <td><strong style="color:${rateCol};font-size:15px">${s.rate}%</strong></td>
+      <td style="color:var(--muted)">${s.active_days}</td>
+      <td style="color:var(--muted)">${s.avg_per_day}</td>
+      <td style="color:#BA7517;font-size:14px;letter-spacing:2px" title="${s.rate}% успеха">
+        ${'★'.repeat(stars)}${'☆'.repeat(5-stars)}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Товары ────────────────────────────────────────────────────────────────────
+
+function renderBizGoods(d) {
+  const top = d.top_goods || [];
+  const totalTop = top.reduce((s,g) => s + g.cnt, 0) || 1;
+  document.getElementById('biz-topgoods').innerHTML = top.length
+    ? top.map((g,i) => `<tr>
+        <td style="color:var(--muted);font-size:12px;width:24px">${i+1}</td>
+        <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${g.name}">${g.name}</td>
+        <td style="font-family:monospace;font-size:11px;color:var(--muted);max-width:90px;overflow:hidden;text-overflow:ellipsis">${g.barcode}</td>
+        <td><strong style="color:var(--ok)">${g.cnt}</strong></td>
+        <td style="color:var(--muted);font-size:12px">${Math.round(g.cnt/totalTop*100)}%</td>
+      </tr>`).join('')
+    : '<tr><td colspan="5" class="loading">Нет данных</td></tr>';
+
+  const probs = d.problem_goods || [];
+  document.getElementById('biz-problems').innerHTML = probs.length
+    ? probs.map((g,i) => `<tr>
+        <td style="color:var(--muted);font-size:12px;width:24px">${i+1}</td>
+        <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${g.name}">${g.name}</td>
+        <td><strong style="color:var(--danger)">${g.failed}</strong></td>
+        <td style="color:var(--ok)">${g.success}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="4" class="loading">Нет проблемных товаров 🎉</td></tr>';
+}
+
+// ── Тепловая карта ────────────────────────────────────────────────────────────
+
+function renderBizHeatmap(d) {
+  const DAYS  = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+  const HOURS = Array.from({length:24}, (_,i) => String(i).padStart(2,'0'));
+  const grid  = {};
+  (d.heatmap||[]).forEach(r => { if(!grid[r.dow]) grid[r.dow]={}; grid[r.dow][r.hour]=r.cnt; });
+  const maxVal = Math.max(...Object.values(grid).flatMap(h=>Object.values(h)), 1);
+
+  const cell = (cnt) => {
+    if (!cnt) return 'background:#f5f4f0;color:transparent';
+    const p = cnt/maxVal;
+    const r = Math.round(230 - 170*p);
+    const g = Math.round(241 - 218*p);
+    const b = Math.round(251 - 216*p);
+    return `background:rgb(${r},${g},${b});color:${p>.4?'#1a3a5c':'#4a7aaa'}`;
+  };
+
+  let html = `<table style="border-collapse:collapse;font-size:11px;min-width:720px">
+    <thead><tr>
+      <th style="padding:4px 10px;text-align:left;color:var(--muted);font-weight:500">День</th>`;
+  HOURS.forEach(h => { html += `<th style="padding:4px 2px;color:var(--muted);min-width:26px;text-align:center;font-weight:400">${+h%2===0?h:''}</th>`; });
+  html += '</tr></thead><tbody>';
+  DAYS.forEach((day,dow) => {
+    const isWeekend = dow===0||dow===6;
+    html += `<tr><td style="padding:4px 10px;font-weight:${isWeekend?600:400};color:${isWeekend?'var(--accent)':'var(--text)'}">${day}</td>`;
+    HOURS.forEach(h => {
+      const cnt = grid[dow]?.[h]||0;
+      html += `<td style="padding:2px"><div style="${cell(cnt)};border-radius:3px;padding:4px 1px;text-align:center;min-width:24px;font-size:10px">${cnt||''}</div></td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('biz-heatmap').innerHTML = html;
+}
+
+// ── Графики Chart.js ──────────────────────────────────────────────────────────
+
+function renderChartDaily(d) {
+  destroyChart('daily');
+  const ctx = document.getElementById('chart-daily');
+  if (!ctx) return;
+  const days    = (d.daily||[]).map(r => r.day.slice(5));
+  const success = (d.daily||[]).map(r => r.success);
+  const failed  = (d.daily||[]).map(r => r.failed);
+  _charts.daily = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: days,
+      datasets: [
+        { label:'Успешных', data:success, backgroundColor:'#639922bb', borderRadius:3, stack:'s' },
+        { label:'Ошибок',   data:failed,  backgroundColor:'#E24B4Abb', borderRadius:3, stack:'s' },
+      ]
+    },
+    options: {
+      responsive:true, interaction:{mode:'index'},
+      plugins:{ legend:{position:'bottom'} },
+      scales:{ x:{stacked:true,grid:{display:false}}, y:{stacked:true,beginAtZero:true} }
+    }
+  });
+}
+
+function renderChartHourly(d) {
+  destroyChart('hourly');
+  const ctx = document.getElementById('chart-hourly');
+  if (!ctx) return;
+  const hours   = Array.from({length:24},(_,i)=>String(i).padStart(2,'0'));
+  const hMap    = {}; (d.hourly||[]).forEach(r=>{hMap[r.hour]=r;});
+  const success = hours.map(h=>hMap[h]?.success||0);
+  const failed  = hours.map(h=>(hMap[h]?.total||0)-(hMap[h]?.success||0));
+  _charts.hourly = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: hours.map(h=>h+':00'),
+      datasets:[
+        {label:'Успешных',data:success,backgroundColor:'#639922bb',borderRadius:3,stack:'s'},
+        {label:'Ошибок',  data:failed, backgroundColor:'#E24B4Abb',borderRadius:3,stack:'s'},
+      ]
+    },
+    options:{
+      responsive:true, interaction:{mode:'index'},
+      plugins:{legend:{position:'bottom'}},
+      scales:{x:{stacked:true,grid:{display:false},ticks:{maxRotation:0,callback:(_,i)=>i%3===0?hours[i]+':00':''}},y:{stacked:true,beginAtZero:true}}
+    }
+  });
+}
+
+function renderChartStaffCompare(d) {
+  destroyChart('staffCompare');
+  const ctx = document.getElementById('chart-staff-compare');
+  if (!ctx) return;
+  const sd = d.staff_daily||[];
+  if (!sd.length) { ctx.parentElement.style.display='none'; return; }
+  ctx.parentElement.style.display='';
+
+  // Собираем дни и операторов
+  const days = [...new Set(sd.map(r=>r.day))].sort();
+  const ops  = [...new Set(sd.map(r=>r.operator))];
+  const palette = ['#378ADD','#639922','#BA7517','#E24B4A','#8E44AD','#16A085'];
+  const map = {};
+  sd.forEach(r=>{ if(!map[r.operator]) map[r.operator]={}; map[r.operator][r.day]=r.total; });
+
+  _charts.staffCompare = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: days.map(d=>d.slice(5)),
+      datasets: ops.map((op,i)=>({
+        label:op,
+        data: days.map(day=>map[op]?.[day]||0),
+        borderColor: palette[i%palette.length],
+        backgroundColor: palette[i%palette.length]+'22',
+        fill:false, tension:.3, pointRadius:3
+      }))
+    },
+    options:{
+      responsive:true, interaction:{mode:'index'},
+      plugins:{legend:{position:'bottom'}},
+      scales:{y:{beginAtZero:true},x:{grid:{display:false}}}
+    }
+  });
+}
+
+function renderChartGoods(d) {
+  destroyChart('goods');
+  destroyChart('goodsPie');
+
+  const topGoods = (d.top_goods||[]).slice(0,8);
+  if (!topGoods.length) return;
+
+  // Горизонтальная гистограмма
+  const ctxG = document.getElementById('chart-goods');
+  if (ctxG) _charts.goods = new Chart(ctxG, {
+    type:'bar',
+    data:{
+      labels: topGoods.map(g=>g.name.length>20?g.name.slice(0,20)+'…':g.name),
+      datasets:[{
+        label:'Сканов',
+        data: topGoods.map(g=>g.cnt),
+        backgroundColor: topGoods.map((_,i)=>`hsl(${210+i*20},60%,50%)`),
+        borderRadius:4
+      }]
+    },
+    options:{
+      indexAxis:'y', responsive:true,
+      plugins:{legend:{display:false}},
+      scales:{x:{beginAtZero:true,grid:{display:false}},y:{grid:{display:false}}}
+    }
+  });
+
+  // Пирог: успешные vs проблемные по кол-ву уникальных товаров
+  const ctxP = document.getElementById('chart-goods-pie');
+  const kpi  = d.kpi;
+  if (ctxP) _charts.goodsPie = new Chart(ctxP, {
+    type:'doughnut',
+    data:{
+      labels:['Успешных','Ошибок / не в плане'],
+      datasets:[{
+        data:[kpi.success, kpi.failed],
+        backgroundColor:['#639922','#E24B4A'],
+        borderWidth:0
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{
+        legend:{position:'bottom'},
+        tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed.toLocaleString('ru')}`}}
+      }
+    }
+  });
+}
+
+// ─── ЗДОРОВЬЕ БАТАРЕЙ ────────────────────────────────────────────────────────
+
+async function loadBattery() {
+  try {
+    const data = await api('/api/analytics/battery_health');
+    renderBatteryPage(data);
+  } catch(e) {
+    document.getElementById('bat-tbody').innerHTML =
+      `<tr><td colspan="7" class="loading">Ошибка: ${e.message}</td></tr>`;
+  }
+}
+
+function renderBatteryPage(devices) {
+  const bad     = devices.filter(d => d.battery_health === 'bad').length;
+  const warn    = devices.filter(d => d.battery_health === 'warn').length;
+  const dying   = devices.filter(d => d.will_die_today);
+  const good    = devices.filter(d => d.battery_health === 'good').length;
+
+  // KPI карточки
+  document.getElementById('bat-kpi').innerHTML = `
+    <div class="stat" style="background:var(--red-bg)">
+      <div class="stat-lbl">💀 АКБ убиты</div>
+      <div class="stat-val" style="color:var(--danger)">${bad}</div>
+      <div style="font-size:12px;color:var(--muted)">Скорость разряда > 2%/мин</div>
+    </div>
+    <div class="stat" style="background:var(--amber-bg)">
+      <div class="stat-lbl">⚠️ Предупреждение</div>
+      <div class="stat-val" style="color:var(--warn)">${warn}</div>
+      <div style="font-size:12px;color:var(--muted)">Скорость разряда > 1%/мин</div>
+    </div>
+    <div class="stat" style="background:var(--amber-bg)">
+      <div class="stat-lbl">🕐 Не доживут до смены</div>
+      <div class="stat-val" style="color:var(--warn)">${dying.length}</div>
+      <div style="font-size:12px;color:var(--muted)">Менее 3 часов заряда</div>
+    </div>
+    <div class="stat" style="background:var(--green-bg)">
+      <div class="stat-lbl">✅ Хорошие</div>
+      <div class="stat-val" style="color:var(--ok)">${good}</div>
+      <div style="font-size:12px;color:var(--muted)">Нормальный разряд</div>
+    </div>`;
+
+  // Предупреждение об умирающих
+  const panel = document.getElementById('bat-alert-panel');
+  if (dying.length > 0) {
+    panel.style.display = 'block';
+    document.getElementById('bat-dying').innerHTML = dying.map(d => `
+      <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)">
+        <span style="font-size:18px">🪫</span>
+        <div style="flex:1">
+          <strong>${d.operator||'—'}</strong> · ${d.device_model||d.id}
+        </div>
+        <span style="color:var(--danger);font-size:14px;font-weight:600">${d.battery||0}%</span>
+        <span style="color:var(--muted);font-size:12px">Осталось: ${d.forecast_fmt}</span>
+      </div>`).join('');
+  } else {
+    panel.style.display = 'none';
+  }
+
+  // Основная таблица
+  const healthIcon = {bad:'💀', warn:'⚠️', good:'✅', unknown:'❓'};
+  const healthLabel = {bad:'Изношена', warn:'Предупреждение', good:'Хорошая', unknown:'Нет данных'};
+  const healthColor = {bad:'var(--danger)', warn:'var(--warn)', good:'var(--ok)', unknown:'var(--hint)'};
+
+  document.getElementById('bat-tbody').innerHTML = devices.map(d => {
+    const health = d.battery_health || 'unknown';
+    const bat    = d.battery || 0;
+    const rate   = d.discharge_rate ? (d.discharge_rate * 60).toFixed(1) + '%/ч' : '—';
+    return `<tr class="${health==='bad'?'row-d':''}">
+      <td style="font-size:11px;color:var(--muted)">${d.id}</td>
+      <td>${d.operator||'—'}</td>
+      <td>
+        <span style="color:${bat>50?'var(--ok)':bat>20?'var(--warn)':'var(--danger)'}; font-weight:600">${bat}%</span>
+        ${d.is_charging?'<span style="font-size:11px;color:var(--ok)"> ⚡</span>':''}
+      </td>
+      <td><span style="color:${healthColor[health]};font-weight:500">${healthIcon[health]} ${healthLabel[health]}</span></td>
+      <td style="color:var(--muted)">${rate}</td>
+      <td style="font-weight:500;color:${d.will_die_today?'var(--danger)':'var(--text)'}">${d.forecast_fmt}</td>
+      <td>${d.will_die_today
+        ? '<span class="badge b-d">🔋 Зарядить сейчас!</span>'
+        : health==='bad'
+        ? '<span class="badge b-d">Заменить АКБ</span>'
+        : health==='warn'
+        ? '<span class="badge b-w">Наблюдать</span>'
+        : '<span class="badge b-ok">OK</span>'
+      }</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7" class="loading">Нет данных</td></tr>';
+}
+
+// ─── УДАРЫ / ПАДЕНИЯ ─────────────────────────────────────────────────────────
+
+async function loadImpacts() {
+  try {
+    const data = await api('/api/analytics/impacts');
+    renderImpactsPage(data);
+  } catch(e) {
+    document.getElementById('impact-tbody').innerHTML =
+      `<tr><td colspan="7" class="loading">Ошибка: ${e.message}</td></tr>`;
+  }
+}
+
+function renderImpactsPage(data) {
+  const total   = data.reduce((s,d) => s + (d.impact_count||0), 0);
+  const high    = data.filter(d => d.risk === 'high').length;
+  const maxForce = Math.max(...data.map(d => d.max_force||0), 0);
+
+  document.getElementById('impact-kpi').innerHTML = `
+    <div class="stat">
+      <div class="stat-lbl">💥 Всего ударов</div>
+      <div class="stat-val">${total}</div>
+      <div style="font-size:12px;color:var(--muted)">За всё время</div>
+    </div>
+    <div class="stat" style="background:${high>0?'var(--red-bg)':'var(--surface)'}">
+      <div class="stat-lbl">🚨 Высокий риск</div>
+      <div class="stat-val" style="color:${high>0?'var(--danger)':'var(--ok)'}">${high}</div>
+      <div style="font-size:12px;color:var(--muted)">5+ ударов</div>
+    </div>
+    <div class="stat">
+      <div class="stat-lbl">📈 Макс. сила</div>
+      <div class="stat-val">${maxForce.toFixed(1)}G</div>
+      <div style="font-size:12px;color:var(--muted)">Сильнейший удар</div>
+    </div>`;
+
+  const riskBadge = {
+    high: '<span class="badge b-d">🚨 Высокий</span>',
+    warn: '<span class="badge b-w">⚠️ Средний</span>',
+    ok:   '<span class="badge b-ok">✓ Низкий</span>'
+  };
+
+  document.getElementById('impact-tbody').innerHTML = data.length
+    ? data.map((d,i) => `<tr>
+        <td style="text-align:center;font-size:16px">${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</td>
+        <td><strong>${d.operator||'—'}</strong></td>
+        <td style="font-size:12px;color:var(--muted)">${d.device_model||'—'}</td>
+        <td><strong style="color:${d.impact_count>=5?'var(--danger)':d.impact_count>=2?'var(--warn)':'var(--text)'}">${d.impact_count}</strong></td>
+        <td>${d.max_force ? d.max_force.toFixed(1)+'G' : '—'}</td>
+        <td style="font-size:12px;color:var(--muted)">${d.last_impact_fmt}</td>
+        <td>${riskBadge[d.risk]||''}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="7" class="loading">Ударов не зафиксировано 🎉</td></tr>';
+
+  // Заполняем селект устройств
+  const sel = document.getElementById('impact-device-sel');
+  sel.innerHTML = '<option value="">Все устройства</option>';
+  data.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d.device_id;
+    opt.textContent = d.operator || d.device_id;
+    sel.appendChild(opt);
+  });
+}
+
+async function loadImpactLog() {
+  const deviceId = document.getElementById('impact-device-sel').value;
+  const url = deviceId
+    ? `/api/device/${deviceId}/impacts`
+    : '/api/analytics/impacts';
+  try {
+    const data = await api(url);
+    const rows = Array.isArray(data) && data[0]?.force_g !== undefined
+      ? data  // прямой список ударов
+      : [];
+    document.getElementById('impact-log-tbody').innerHTML = rows.length
+      ? rows.map(r => {
+          const f = r.force_g || 0;
+          const col = f >= 8 ? 'var(--danger)' : f >= 5 ? 'var(--warn)' : 'var(--muted)';
+          const label = f >= 8 ? '🔴 Критический' : f >= 5 ? '🟡 Сильный' : '🟢 Слабый';
+          return `<tr>
+            <td style="font-size:12px;color:var(--hint)">${r.ts ? r.ts.slice(0,16).replace('T',' ') : '—'}</td>
+            <td>${r.device_id||'—'}</td>
+            <td><strong style="color:${col}">${f.toFixed(1)}G</strong></td>
+            <td>${label}</td>
+          </tr>`;
+        }).join('')
+      : '<tr><td colspan="4" class="loading">Нет данных</td></tr>';
+  } catch(e) {
+    document.getElementById('impact-log-tbody').innerHTML =
+      `<tr><td colspan="4" class="loading">Ошибка: ${e.message}</td></tr>`;
+  }
+}
+
+// ─── REMOTE CONFIG ────────────────────────────────────────────────────────────
+
+const CONFIG_DESCRIPTIONS = {
+  server_1c_url:       'URL сервера 1С (API)',
+  heartbeat_interval:  'Интервал heartbeat (секунды)',
+  poll_interval:       'Интервал поллинга команд (секунды)',
+  offline_lock_after:  'Блокировка при потере связи (количество попыток)',
+  geo_lock_enabled:    'Геоблокировка включена (true/false)',
+  scanner_timeout_ms:  'Таймаут сканера (мс)',
+  app_min_version:     'Минимальная версия APK',
+};
+
+async function loadRemoteConfig() {
+  try {
+    const data = await api('/api/config');
+    renderRemoteConfig(data);
+  } catch(e) {
+    document.getElementById('config-rows').innerHTML =
+      `<div class="loading">Ошибка: ${e.message}</div>`;
+  }
+}
+
+function renderRemoteConfig(data) {
+  const rows = Object.entries(data).map(([key, info]) => {
+    const desc = CONFIG_DESCRIPTIONS[key] || '';
+    return `
+      <div style="display:grid;grid-template-columns:200px 1fr 280px;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border)">
+        <div>
+          <div style="font-weight:500;font-size:13px;font-family:monospace">${key}</div>
+          ${desc ? `<div style="font-size:11px;color:var(--muted);margin-top:2px">${desc}</div>` : ''}
+        </div>
+        <input data-key="${key}" value="${info.value||info}" class="z-input cfg-input"
+               style="font-family:monospace;font-size:13px">
+        <div style="font-size:11px;color:var(--hint)">Обновлено: ${(info.updated||'—').slice(0,16).replace('T',' ')}</div>
+      </div>`;
+  }).join('');
+  document.getElementById('config-rows').innerHTML = rows ||
+    '<div class="loading">Конфиг пуст</div>';
+}
+
+async function saveAllConfig() {
+  const inputs = document.querySelectorAll('.cfg-input[data-key]');
+  const items  = [...inputs].map(inp => ({ key: inp.dataset.key, value: inp.value.trim() }));
+  const status = document.getElementById('cfg-save-status');
+  status.textContent = 'Сохранение...';
+  try {
+    await api('/api/config/bulk', {
+      method: 'POST',
+      body: JSON.stringify(items)
+    });
+    status.innerHTML = `<span style="color:var(--ok)">✓ Сохранено ${items.length} параметров — ТСД получат при следующем heartbeat</span>`;
+    loadRemoteConfig();
+  } catch(e) {
+    status.innerHTML = `<span style="color:var(--danger)">❌ ${e.message}</span>`;
+  }
+}
+
+async function addConfigRow() {
+  const key = document.getElementById('cfg-new-key').value.trim();
+  const val = document.getElementById('cfg-new-val').value.trim();
+  const status = document.getElementById('cfg-save-status');
+  if (!key) { status.innerHTML = '<span style="color:var(--danger)">Введите ключ</span>'; return; }
+  try {
+    await api('/api/config', {
+      method: 'POST',
+      body: JSON.stringify({ key, value: val })
+    });
+    document.getElementById('cfg-new-key').value = '';
+    document.getElementById('cfg-new-val').value = '';
+    status.innerHTML = `<span style="color:var(--ok)">✓ Параметр "${key}" добавлен</span>`;
+    loadRemoteConfig();
+  } catch(e) {
+    status.innerHTML = `<span style="color:var(--danger)">❌ ${e.message}</span>`;
+  }
+}
+
+function nav(page, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  el.classList.add('active');
+
+  if (['log','analytics','monitoring','settings','bizanalytics'].includes(page)) loadAll();
+  if (page === 'bizanalytics') loadBiz(_bizPeriod);
+  if (page === 'battery')      loadBattery();
+  if (page === 'impacts')      loadImpacts();
+  if (page === 'remoteconfig') loadRemoteConfig();
+
+  setTimeout(() => {
+    if (page === 'settings' && zonesMap) zonesMap.invalidateSize();
+  }, 150);
+}
+
+// ─── СТАРТ ────────────────────────────────────────────────────────────────────
+
+document.getElementById('api-url').value = BASE;
+document.getElementById('api-key').value = KEY;
+document.getElementById('cfg-url').value = BASE;
+document.getElementById('cfg-key').value = KEY;
+setOnline(false);
+setTimeout(connect, 300);
+</script>
+</body>
+</html>

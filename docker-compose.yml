@@ -1,0 +1,110 @@
+version: '3.8'
+
+services:
+
+  # ── Redis — брокер задач и кеш ─────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: tsd_redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ── FastAPI сервер ─────────────────────────────────────────────────────────
+  api:
+    build: .
+    container_name: tsd_api
+    command: uvicorn main:app --host 0.0.0.0 --port 9000 --reload
+    ports:
+      - "9000:9000"
+    environment:
+      - TSD_API_KEY=${TSD_API_KEY:-secret-key-change-me}
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - REDIS_URL=redis://redis:6379/0
+      - DB_PATH=/app/tsd_monitor.db
+    volumes:
+      - .:/app
+      - db_data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/dashboard/summary",
+             "-H", "x-api-key: ${TSD_API_KEY:-secret-key-change-me}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # ── Celery Worker — выполняет задачи ──────────────────────────────────────
+  worker:
+    build: .
+    container_name: tsd_worker
+    command: >
+      celery -A celery_app worker
+      --loglevel=info
+      --queues=critical,default,analytics
+      --concurrency=2
+      --hostname=worker@%h
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - DB_PATH=/app/tsd_monitor.db
+      - ALERT_WEBHOOK_URL=${ALERT_WEBHOOK_URL:-}
+    volumes:
+      - .:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Celery Beat — планировщик периодических задач ─────────────────────────
+  beat:
+    build: .
+    container_name: tsd_beat
+    command: >
+      celery -A celery_app beat
+      --loglevel=info
+      --scheduler celery.beat.PersistentScheduler
+      --schedule /app/celerybeat-schedule
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - DB_PATH=/app/tsd_monitor.db
+    volumes:
+      - .:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Flower — мониторинг Celery задач (опционально) ────────────────────────
+  flower:
+    build: .
+    container_name: tsd_flower
+    command: >
+      celery -A celery_app flower
+      --port=5555
+      --basic_auth=${FLOWER_USER:-admin}:${FLOWER_PASSWORD:-admin}
+    ports:
+      - "5555:5555"
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    depends_on:
+      - redis
+      - worker
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+  db_data:
